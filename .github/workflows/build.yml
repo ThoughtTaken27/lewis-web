@@ -1,0 +1,64 @@
+name: Build and test
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install -q onnx onnxruntime huggingface_hub numpy "misaki[en]"
+      - run: python tools/prepare.py site
+      - run: node tools/refs.mjs site
+      - name: Speech engine
+        run: |
+          npm pack onnxruntime-web@1.31.1 --silent && tar xzf onnxruntime-web-*.tgz
+          mkdir -p site/ort
+          cp package/dist/ort.{jspi,webgpu,wasm}.bundle.min.mjs package/dist/ort-wasm-simd-threaded{,.jspi,.asyncify}.{mjs,wasm} site/ort/
+          du -sh site site/m/* site/ort
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  chromium:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: github-pages }
+      - run: mkdir built && tar xf artifact.tar -C built
+      - run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: node tools/sim.mjs built chromium cpu
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: chromium-shot, path: shot.png }
+  iphone:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: github-pages }
+      - run: mkdir built && tar xf artifact.tar -C built
+      - run: node tools/sim.mjs built iphone gpu-full,cpu
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-shot, path: shot.png }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
