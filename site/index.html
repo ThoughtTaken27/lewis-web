@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lewis voice test</title>
+<meta name="description" content="Checks whether a phone can make an audiobook voice by itself, in the browser.">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lewis Test">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111214">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+  :root { color-scheme: light dark; --page: #fff; --ink: #16181c; --soft: #5c626c; --line: rgb(0 0 0 / .1); --accent: #1f5ed6; --wash: rgb(31 94 214 / .13); --on: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --page: #111214; --ink: #eceef2; --soft: #a0a6b1; --line: rgb(255 255 255 / .13); --accent: #7aa8ff; --wash: rgb(122 168 255 / .24); --on: #0d1420; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 400 1.0625rem/1.5 system-ui, -apple-system, sans-serif; -webkit-text-size-adjust: 100%; }
+  main { max-width: 34rem; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 28px) 24px calc(env(safe-area-inset-bottom) + 40px); }
+  h1 { font-size: 1.75rem; line-height: 1.15; letter-spacing: -.02em; font-weight: 600; margin: 0 0 8px; }
+  h2 { font-size: 1.1875rem; line-height: 1.25; letter-spacing: -.01em; font-weight: 600; margin: 0 0 6px; }
+  p { margin: 0; } p + p { margin-top: 8px; }
+  .soft, #notes { color: var(--soft); }
+  section { margin-top: 32px; }
+  ol.steps { margin: 12px 0 20px; padding-left: 1.4em; } ol.steps li { margin: 6px 0; }
+  button { font: 600 1.0625rem/1 system-ui, -apple-system, sans-serif; min-height: 50px; width: 100%; border: 0; border-radius: 14px; background: var(--accent); color: var(--on); touch-action: manipulation; transition: transform .16s cubic-bezier(.22,1,.36,1); -webkit-tap-highlight-color: transparent; }
+  button:active { transform: scale(.97); } button:disabled { opacity: .45; }
+  button.plain { background: none; color: var(--accent); }
+  button.quiet { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  #start { margin-top: 24px; }
+  #engine { margin-bottom: 6px; }
+  .row { position: relative; display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; min-height: 52px; border-bottom: 1px solid var(--line); }
+  .row::after { content: ''; position: absolute; left: 0; bottom: -1px; height: 2px; width: 100%; background: var(--accent); transform: scaleX(var(--part, 0)); transform-origin: left; transition: transform .3s cubic-bezier(.22,1,.36,1), opacity .3s; }
+  .row[data-state=done]::after { opacity: 0; }
+  .row .value { color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; }
+  .row[data-state=done] .value { color: var(--ink); font-weight: 500; }
+  .row[data-state=idle] { color: var(--soft); }
+  #notes { margin-top: 14px; font-size: .9375rem; overflow-wrap: anywhere; }
+  #problem { margin-top: 16px; font-weight: 500; overflow-wrap: anywhere; }
+  #verdict { font-size: 1.1875rem; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; margin-top: 24px; }
+  #passage { position: relative; height: 13.5rem; overflow-y: auto; margin: 16px 0; font-size: 1.125rem; line-height: 1.6; color: var(--soft); -webkit-overflow-scrolling: touch; }
+  #passage span { transition: background-color .3s, color .3s; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  #passage .now { background: var(--wash); color: var(--ink); }
+  #passage .end::after { content: ''; display: block; height: .7em; }
+  #lock { margin-top: 18px; font-weight: 500; }
+  .pair { display: grid; gap: 10px; }
+  textarea { width: 100%; height: 9rem; margin-top: 12px; font: 1rem/1.4 ui-monospace, monospace; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<main>
+  <h1>Lewis voice test</h1>
+  <p class="soft">Checks whether this phone can make Lewis’s voice by itself. The speech is made and kept on the phone.</p>
+
+  <section id="install" hidden>
+    <h2>Add it to your Home Screen first</h2>
+    <p>Home Screen apps get their own storage and lock-screen rules, so that’s the one worth testing.</p>
+    <ol class="steps"><li>Tap Share, then Add to Home Screen.</li><li>Leave Open as Web App on.</li><li>Open Lewis Test from your Home Screen.</li></ol>
+    <button class="plain" id="here">Run it in Safari instead</button>
+  </section>
+
+  <div id="test">
+    <section id="checks" hidden>
+      <p class="soft" id="engine" aria-live="polite"></p>
+      <div class="row" id="row-download" data-state="idle"><span>Download</span><span class="value"></span></div>
+      <div class="row" id="row-load" data-state="idle"><span>Load Lewis</span><span class="value"></span></div>
+      <div class="row" id="row-sound" data-state="idle"><span>Sound</span><span class="value"></span></div>
+      <div class="row" id="row-speed" data-state="idle"><span>Speed</span><span class="value"></span></div>
+      <div class="row" id="row-steady" data-state="idle"><span>Long reading</span><span class="value"></span></div>
+    </section>
+    <div id="notes" aria-live="polite"></div>
+    <p id="problem" role="alert" hidden></p>
+    <p id="verdict" role="status" hidden></p>
+    <button id="start" disabled>Start</button>
+
+    <section id="listen" hidden>
+      <h2>Now try it locked</h2>
+      <p class="soft">Press Play, lock the phone for 90 seconds, then come back here. This is Lewis at 1.3×.</p>
+      <div id="passage" tabindex="0" aria-label="What Lewis is reading"></div>
+      <button id="play">Play</button>
+      <div id="lock" role="status" hidden><p id="lock-play"></p><p id="lock-make"></p></div>
+      <audio id="player" preload="auto"></audio>
+    </section>
+
+    <section id="results" class="pair" hidden>
+      <button class="quiet" id="copy">Copy results</button>
+      <button class="plain" id="again">Start over</button>
+      <textarea id="raw" readonly hidden aria-label="Results"></textarea>
+    </section>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</html>
