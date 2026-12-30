@@ -86,7 +86,7 @@ function lazy(handle) {
   return { view, free: () => { scratch = new ArrayBuffer(0); } };
 }
 
-async function load({ engine, model, threads }) {
+async function load({ engine, model, threads, tune }) {
   say('stage', { stage: 'download' });
   const dir = await download(engine.model, model);
   say('stage', { stage: 'load' });
@@ -108,7 +108,8 @@ async function load({ engine, model, threads }) {
   open = await (await dir.getFileHandle('weights')).createSyncAccessHandle();
   const weights = lazy(open);
   session = await ort.InferenceSession.create(graph, {
-    executionProviders: [gpu ? 'webgpu' : 'wasm'],
+    // Lewis is thousands of tiny graphics jobs, so re-checking each one costs more than the work. The sound check catches trouble instead.
+    executionProviders: [gpu ? { name: 'webgpu', validationMode: 'disabled', ...tune } : 'wasm'],
     externalData: [{ path: engine.model + '.data', data: weights.view }],
     graphOptimizationLevel: 'all', enableMemPattern: false,
   });
@@ -120,10 +121,11 @@ async function load({ engine, model, threads }) {
 async function speak({ id, tokens, style, speed }) {
   if (!session) throw new Error('Lewis is not loaded');
   const started = performance.now();
+  const [ids, voice, rate] = session.inputNames;
   const out = await session.run({
-    input_ids: new ort.Tensor('int64', BigInt64Array.from(tokens, BigInt), [1, tokens.length]),
-    style: new ort.Tensor('float32', style, [1, 256]),
-    speed: new ort.Tensor('float32', Float32Array.of(speed), [1]),
+    [ids]: new ort.Tensor('int64', BigInt64Array.from(tokens, BigInt), [1, tokens.length]),
+    [voice]: new ort.Tensor('float32', style, [1, 256]),
+    [rate]: new ort.Tensor('float32', Float32Array.of(speed), [1]),
   });
   const audio = Float32Array.from(await Object.values(out)[0].getData());
   for (const t of Object.values(out)) t.dispose?.();
