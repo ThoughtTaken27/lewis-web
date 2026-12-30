@@ -18,7 +18,7 @@ style = np.fromfile(get(f"voices/{VOICE}.bin"), dtype=np.float32).reshape(-1, 25
 lines = []
 for p, paragraph in enumerate(open("tools/passage.txt", encoding="utf8").read().strip().split("\n\n")):
     pieces = []
-    for s in re.split(r"(?<=[.!?])\s+|(?<=[.!?][\u201d\u2019])\s+", " ".join(paragraph.split())):
+    for s in re.split(r"(?<=[.!?])(?<!Mr\.)(?<!Mrs\.)(?<!Dr\.)\s+|(?<=[.!?][\u201d\u2019])\s+", " ".join(paragraph.split())):
         if pieces and len(pieces[-1]) < 90 and len(pieces[-1]) + len(s) < 230: pieces[-1] += " " + s
         elif s: pieces.append(s)
     for i, s in enumerate(pieces):
