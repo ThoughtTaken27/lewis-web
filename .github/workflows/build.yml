@@ -18,7 +18,8 @@ jobs:
         with: { python-version: '3.12' }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: pip install -q onnx onnxruntime huggingface_hub numpy "misaki[en]"
+      # Newer torch dropped torch.jit.script, which misaki's language tools still use.
+      - run: pip install -q "torch==2.8.0" onnx onnxruntime huggingface_hub numpy "misaki[en]"
       - run: python tools/prepare.py site
       - run: node tools/refs.mjs site
       - name: Speech engine
